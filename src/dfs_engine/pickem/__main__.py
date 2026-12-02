@@ -1,6 +1,7 @@
 """NFL moneyline pick'em.
 
-    python -m dfs_engine.pickem sheet    --week 13          # pick sheet (rerun Thu + Sun)
+    python -m dfs_engine.pickem lines    --week 13          # pull lines/results/records from ESPN
+    python -m dfs_engine.pickem sheet    --week 13 --pull   # pick sheet (rerun Thu + Sun)
     python -m dfs_engine.pickem backtest                    # ownership model walk-forward check
     python -m dfs_engine.pickem close    --week 13          # after the week: log pick rates + records
     python -m dfs_engine.pickem season   --week 13          # top-14 objective by fade count
@@ -16,7 +17,7 @@ import math
 import numpy as np
 import pandas as pd
 
-from dfs_engine.pickem import ownership, season as season_mod, store, weekly
+from dfs_engine.pickem import fetch, ownership, season as season_mod, store, weekly
 
 NAMES = {"ARI": "Cardinals", "ATL": "Falcons", "BAL": "Ravens", "BUF": "Bills", "CAR": "Panthers",
          "CHI": "Bears", "CIN": "Bengals", "CLE": "Browns", "DAL": "Cowboys", "DEN": "Broncos",
@@ -49,7 +50,19 @@ def _locks(g: pd.DataFrame):
     return pick, res, g.own_actual.notna().to_numpy()
 
 
+def cmd_lines(a):
+    b, notes = fetch.update_board(a.season, a.week)
+    print(f"Week {a.week}: {len(b)} games -> {store.board_path(a.season, a.week)}")
+    for n in notes:
+        print("  " + n)
+    show = b.assign(p=[f"{store.odds.devig(f, d)*100:.0f}%" if f != "" else "" for f, d in zip(b.fav_ml, b.dog_ml)])
+    print(show[["kickoff", "fav", "dog", "fav_ml", "dog_ml", "p", "ou", "result"]].to_string(index=False))
+
+
 def cmd_sheet(a):
+    if a.pull:
+        cmd_lines(a)
+        print()
     pool, model, g = _prepare(a.season, a.week)
     locked_pick, result_known, own_known = _locks(g)
     n_opp = pool["entrants"] - 1
@@ -177,13 +190,14 @@ def main(argv=None):
     pool = store.pool()
     ap = argparse.ArgumentParser(prog="python -m dfs_engine.pickem")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("sheet", "backtest", "close", "season"):
+    for name in ("lines", "sheet", "backtest", "close", "season"):
         p = sub.add_parser(name)
         p.add_argument("--season", type=int, default=pool["season"])
         p.add_argument("--seed", type=int, default=1313)
         if name != "backtest":
             p.add_argument("--week", type=int, required=True)
         if name == "sheet":
+            p.add_argument("--pull", action="store_true", help="refresh lines/results from ESPN first")
             p.add_argument("--sims", type=int, default=30000)
             p.add_argument("--chalk-sd", type=float, default=0.6)
             p.add_argument("--min-z", type=float, default=1.0,
@@ -194,7 +208,7 @@ def main(argv=None):
             p.add_argument("--sims", type=int, default=1500)
             p.add_argument("--fades", type=int, nargs="+", default=[0, 2, 3, 4, 5, 6])
     a = ap.parse_args(argv)
-    {"sheet": cmd_sheet, "backtest": cmd_backtest, "close": cmd_close, "season": cmd_season}[a.cmd](a)
+    {"lines": cmd_lines, "sheet": cmd_sheet, "backtest": cmd_backtest, "close": cmd_close, "season": cmd_season}[a.cmd](a)
 
 
 if __name__ == "__main__":

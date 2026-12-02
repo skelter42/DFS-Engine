@@ -43,3 +43,35 @@ def test_week13_board_builds():
     m = ownership.fit(store.load_ownership(2026))
     g = store.build_board(store.load_board(2026, 13), store.load_records(2026, 13), store.load_nfelo(2026), m)
     assert len(g) == 14 and g.p_vegas.between(0.5, 1).all() and g.own.between(0, 1).all()
+
+
+def _espn_event(date, home, away, hml, aml, ou=44.5, final=False, hs=0, as_=0):
+    team = lambda ab, ha, s, rec: {"homeAway": ha, "team": {"abbreviation": ab}, "score": str(s),
+                                    "records": [{"type": "total", "summary": rec}]}
+    return {"date": date, "competitions": [{
+        "competitors": [team(home, "home", hs, "5-5"), team(away, "away", as_, "6-4-1")],
+        "status": {"type": {"state": "post" if final else "pre", "completed": final}},
+        "neutralSite": False,
+        "odds": [{"provider": {"name": "DraftKings"}, "overUnder": ou,
+                  "moneyline": {"home": {"close": {"odds": hml}}, "away": {"close": {"odds": aml}}}}]}]}
+
+
+def test_espn_board_pull(tmp_path):
+    import json, shutil
+    from dfs_engine.pickem import fetch
+    root = tmp_path / "pickem"
+    (root / "data" / "2026").mkdir(parents=True)
+    data = {"events": [_espn_event("2026-12-04T01:15Z", "LAR", "KC", "+109", "-129"),
+                       _espn_event("2026-12-07T18:00Z", "TEN", "WSH", "-150", "+130")]}
+    b, notes = fetch.update_board(2026, 13, data, root=root)
+    assert list(b.fav) == ["KC", "TEN"] and list(b.fav_site) == ["A", "H"]
+    assert b.kickoff.iloc[0] == "2026-12-03 20:15"                    # UTC -> ET
+    recs = pd.read_csv(root / "data" / "2026" / "records.csv")
+    assert set(recs.team) == {"LAR", "KC", "TEN", "WAS"}
+    # line moves keep manual columns; a finished game gets its result and keeps the pre-lock price
+    bd = pd.read_csv(root / "data" / "2026" / "boards" / "week13.csv", dtype=str)
+    bd.loc[0, "notes"] = "keep me"; bd.to_csv(root / "data" / "2026" / "boards" / "week13.csv", index=False)
+    data["events"][0] = _espn_event("2026-12-04T01:15Z", "LAR", "KC", None, None, final=True, hs=20, as_=24)
+    b, _ = fetch.update_board(2026, 13, data, root=root)
+    r = b.iloc[0]
+    assert r.result == "FAV" and r.notes == "keep me" and int(r.fav_ml) == -129

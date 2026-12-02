@@ -22,7 +22,7 @@ from dfs_engine.pickem import odds
 ROOT = Path(__file__).resolve().parents[3] / "pickem"
 
 BOARD_COLUMNS = ["kickoff", "fav", "dog", "fav_ml", "dog_ml", "fav_site", "injury", "ou",
-                 "result", "my_pick", "own_actual", "notes"]
+                 "result", "my_pick", "own_actual", "moved", "notes"]
 
 
 def pool(root: Path = ROOT) -> dict:

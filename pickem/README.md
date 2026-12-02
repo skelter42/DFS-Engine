@@ -19,38 +19,46 @@ Rhye's Splash Sports pick'em pool. Pick the straight-up winner of every NFL game
 ## Weekly run
 
 ```bash
-pip install -e '.[pickem]'          # once (numpy, pandas)
-python -m dfs_engine.pickem sheet --week 14
+pip install -e '.[pickem]'                            # once (numpy, pandas)
+python -m dfs_engine.pickem sheet --week 14 --pull    # pull lines from ESPN, then build the sheet
 ```
 
-1. **Monday/Tuesday: close last week.** In `data/2026/boards/weekN.csv`, fill in:
-   - `result` (FAV/DOG/TIE)
-   - `own_actual`: the pool's share on the **Vegas favorite**. If Rhye gives the share on the dog, use 1 − that.
-   - `moved`: 1 if the line or QB news changed after Tuesday, otherwise 0.
+**Lines are automatic.** `lines --week N` (or `sheet --pull`) calls ESPN's public scoreboard API (no key) and writes `data/<season>/boards/weekN.csv`. The pull gets:
+- DraftKings moneylines (current and opener)
+- the O/U for every game, which covers the tiebreaker
+- kickoff times in ET
+- team records entering the week
+- final results once games end
 
-   Then run `python -m dfs_engine.pickem close --week N`. It appends the ownership rows, rolls team records forward to Week N+1 and prints our score. Add a row to `standings.csv` with Rhye's W-L and rank, plus 14th and the leader.
+Columns you typed by hand (`injury`, `my_pick`, `own_actual`, `moved`, `notes`) are kept. Once a game kicks off, its pre-lock price is frozen. Each pull also appends to `line_history.csv` and prints favorite flips and moves of 3 or more points.
+
+Cloud sessions need the **DFS-Engine** environment. Its network allowlist includes `site.api.espn.com`, which the Default environment blocks.
+
+1. **Monday/Tuesday: close last week.**
+   - Run `lines --week N` to fill the `result` column from ESPN finals.
+   - In `boards/weekN.csv`, add `own_actual`: the pool's share on the **Vegas favorite**. If Rhye gives the share on the dog, use 1 − that.
+   - Add `moved`: 1 if the line or QB news changed after Tuesday. `line_history.csv` shows the moves.
+   - Run `close --week N`. It appends the ownership rows, rolls records forward and prints our score.
+   - Add a row to `standings.csv` with Rhye's W-L and rank, plus 14th and the leader.
 2. **Drop the new nfelo export** into `data/2026/nfelo/`. The newest file is used.
-3. **Build the board** in `boards/weekN+1.csv`, one row per game:
+3. **Run `sheet --week N+1 --pull`.** Then set `injury = 1` on any game whose line moved on QB/injury news; this keeps nfelo out of that game. Add notes and rerun.
+   - Board columns: `kickoff` (ET), `fav`/`dog` (the loader swaps them if the moneylines disagree), `fav_ml`/`dog_ml`, `fav_site` (H/A/N), `injury`, `ou`, `result` and `my_pick` (FAV/DOG), `own_actual`, `moved`, `notes`.
+4. **Thursday (before TNF) and Sunday (before 1 PM ET): rerun with `--pull`.**
+   - Set `my_pick` on locked games. Add `own_actual` once Splash shows pick rates.
+   - Finished games get their results automatically. The optimizer re-plans only the games still open.
+5. Answer Rhye in this format: short table, fades **bolded**, then exactly: "Fades: X, Y. Everything else is the favorite. Tiebreaker: N."
+   - The optimum is usually a flat plateau: 2–4 fades within about 0.1 pts of each other. The specific 2nd–4th fades can swap between reruns or seeds. Present those games as interchangeable rather than as a firm ranking.
 
-   | column | meaning |
-   |---|---|
-   | `kickoff` | `YYYY-MM-DD HH:MM` ET |
-   | `fav`, `dog` | team codes. If the moneylines say the other team is favored, the loader swaps them. |
-   | `fav_ml`, `dog_ml` | American moneylines |
-   | `fav_site` | H = favorite at home, A = away, N = neutral |
-   | `injury` | 1 if the line is QB/injury-driven. Keeps nfelo out of the blend. |
-   | `ou` | needed for the last game (tiebreaker); optional elsewhere |
-   | `result`, `my_pick` | FAV/DOG; fill once known/locked |
-   | `own_actual` | pick rate on the favorite once Splash shows it |
-   | `notes` | free text |
-4. `python -m dfs_engine.pickem sheet --week N+1` prints the sheet and saves `sheets/weekN+1.md` and `.csv`.
-5. **Thursday (before TNF) and Sunday (before 1 PM ET): rerun.**
-   - Re-pull the lines. A flipped favorite is handled automatically.
-   - For games already locked, set `my_pick`, and set `result` if they've been played. Add `own_actual` if Splash shows it.
-   - The optimizer conditions on all of that and re-plans the games that are still open.
-6. Answer Rhye in this format: short table, fades **bolded**, then exactly: "Fades: X, Y. Everything else is the favorite. Tiebreaker: N."
+**Injuries:** ESPN's API doesn't flag injury-driven lines. Check NFL.com/injuries or ESPN inactives (see `HANDOFF_2026.md`) for questionable QBs.
 
-Lines and injuries come from the sources listed in `HANDOFF_2026.md` (Fox Sports weekly odds story, SBR, VegasInsider, NFL.com/injuries, ESPN inactives). This cloud environment's network policy currently blocks ESPN and Fox. Until those hosts are allowed, lines are typed in. A scraper is the obvious next upgrade.
+**Splash (pick rates, standings):** the contest API (`api.splashsports.com/contests-service-v2/api/contests/{id}/...`) has endpoints for:
+- `stats/weekly-results`
+- `standings`
+- `picks-log`
+- `slates/{slate}/games`
+- `contest-users`
+
+It is login-gated: Splash uses a Cognito bearer token that expires within hours. Contest id: `contest_01M05H0RKNSG5VHC9034X3A00D`. This is not wired up; it needs Rhye's go-ahead and a token (see "Known limits"). Until then, Rhye pastes pick rates and standings.
 
 ## Model
 
@@ -130,7 +138,8 @@ After Week 12 (9 back with 6 left), P(top 14) rounds to 0. Weekly EV is about $2
 - The tiebreaker is treated as a coin flip among tied entries. Modeling everyone's guesses around the O/U would add a little.
 - Field chalkiness sd (0.6) is assumed. Pick rates alone can't identify it, but the robustness table shows the sheet holds from 0.35 to 0.9. Entry-level pick exports (if Splash has them) would let us fit it.
 - Games are simulated as independent.
-- Automate lines, results and records (ESPN scoreboard API or the Fox odds story) once the network allows it.
+- Splash data pull, if Rhye approves using his login. A token can be pasted into the session's secure credential form, but it goes stale fast. A Splash CSV export or a screenshot of the pick-rate page is the low-friction fallback.
+- Action Network (`api.actionnetwork.com`, allowed in the environment) could be a multi-book consensus check on ESPN's single DraftKings price.
 - **2027:** start a fresh `data/2027/`, but keep fitting ownership on 2026 data until about Week 4. Early weeks have no records (rd = 0), and the pool was near-unanimous chalk.
 
 ## Data notes
