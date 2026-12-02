@@ -82,3 +82,14 @@ def test_parse_rates():
     r = parse_rates("LAR 56, DET 56 (CHI 44), Rams: 61%, Niners 75, foo 12, BUF .72")
     assert r["DET"] == 0.56 and r["CHI"] == 0.44 and r["LAR"] == 0.61 and r["SF"] == 0.75 and r["BUF"] == 0.72
     assert "FOO" not in r
+
+
+def test_ownership_uses_midweek_line_even_after_flip():
+    m = ownership.fit(store.load_ownership(2026))
+    b = pd.DataFrame(dict(fav=["KC"], dog=["LAR"], fav_ml=[-129], dog_ml=[109], fav_site=["A"],
+                          injury=[0], own_actual=[np.nan]))
+    rec = {"KC": (8, 3, 0), "LAR": (7, 4, 0)}
+    same = store.build_board(b, rec, None, m, {frozenset(("KC", "LAR")): ("KC", 0.70)})
+    assert same.own_proj[0] > store.build_board(b, rec, None, m).own_proj[0]     # pool saw KC at 70%
+    flipped = store.build_board(b, rec, None, m, {frozenset(("KC", "LAR")): ("LAR", 0.60)})
+    assert flipped.p_field[0] < 0.5 and flipped.own_proj[0] < 0.5               # pool picked LAR midweek

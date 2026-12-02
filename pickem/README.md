@@ -127,6 +127,21 @@ Sheet output:
 - The curve is flat from 2 to 4 fades (2.8–3.0%). The 2nd–4th fades (JAX/ARI/PIT/TEN) are nearly interchangeable, and the second fade varies by random seed.
 - The chat's 5-fade sheet included LAR. LAR scores worse because 38% of the field is already on the Rams, so that fade buys little separation.
 
+### Which line the pool picks off (tested Dec 2)
+ESPN's opening and closing DraftKings moneylines for all 179 games, Weeks 1–12, are in `espn_lines_wk1-12.csv`. They're merged into `ownership.csv` as `p_open`, `p_close` and `result`; this also filled in the missing Week 6–7 underdogs. Walk-forward MAE of the ownership model, by which line feeds it:
+
+| line used | MAE | close-game MAE |
+|---|---|---|
+| **midweek line (as recorded)** | **6.3** | **10.3** |
+| kickoff close | 7.7 | 14.4 |
+| opener | 8.9 | 16.1 |
+| midweek + move term | 6.25 | 10.1 (not worth a parameter) |
+
+The pool picks off the midweek line and ignores later moves. So `sheet` projects ownership from the week's **first** pull in `line_history.csv`. Win probabilities always use the latest pull. `close` stores training rows from the midweek favorite's point of view. Sanity check: favorites won 67.0% against 66.2% implied, so the de-vigged lines are well calibrated for this season.
+
+### Optimizer search
+The 2–4 fade plateau is flat, so one sim run's stopping rule can quit a fade early. `sheet` therefore searches on 3 independent runs (`--restarts`). Each run's best sheet and every step of its fade curve become finalists, and all finalists are scored on a fresh run twice the size. That takes about 10 seconds.
+
 ### 4. Season objective
 `python -m dfs_engine.pickem season --week N` runs the old top-14 Monte Carlo, ported. Its output is $170·P(top 14) + $135·E[weekly wins] by fade count, under "equal field" and "leaders chalkier" scenarios.
 

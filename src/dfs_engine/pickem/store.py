@@ -101,10 +101,34 @@ def win_pct(rec: tuple[int, int, int]) -> float:
     return (w + 0.5 * t) / max(w + l + t, 1)
 
 
-def build_board(board: pd.DataFrame, records: dict, nfelo: dict | None, model) -> pd.DataFrame:
-    """Adds p_vegas, p_nfelo, p (true win prob for the sim), rd, own_proj, own."""
+def field_lines(season: int, week: int, root: Path = ROOT) -> dict[frozenset, tuple[str, float]]:
+    """The line the pool picks off: the week's FIRST pull in line_history.csv (midweek).
+    Backtest, Weeks 6-12: projecting pick rates from the midweek line misses by 6.3 pts,
+    from the kickoff line 7.7, from the opener 8.9. Returns {teams: (favorite, p_fav)}."""
+    hp = season_dir(season, root) / "line_history.csv"
+    if not hp.exists():
+        return {}
+    h = pd.read_csv(hp)
+    h = h[h.week == week].sort_values("fetched")
+    out = {}
+    for r in h.itertuples():
+        key = frozenset((r.fav, r.dog))
+        if key not in out and pd.notna(r.fav_ml) and pd.notna(r.dog_ml):
+            out[key] = (r.fav, odds.devig(r.fav_ml, r.dog_ml))
+    return out
+
+
+def build_board(board: pd.DataFrame, records: dict, nfelo: dict | None, model,
+                field: dict | None = None) -> pd.DataFrame:
+    """Adds p_vegas (latest line), p_field (midweek line the pool picks off), p_nfelo,
+    p (true win prob for the sim), rd, own_proj, own (all relative to the CURRENT favorite)."""
     g = board.copy()
     g["p_vegas"] = [odds.devig(a, b) for a, b in zip(g.fav_ml, g.dog_ml)]
+    pf = []
+    for f, d, pv in zip(g.fav, g.dog, g.p_vegas):
+        fav0, p0 = (field or {}).get(frozenset((f, d)), (f, pv))
+        pf.append(p0 if fav0 == f else 1 - p0)
+    g["p_field"] = pf
     if nfelo:
         g["p_nfelo"] = [odds.nfelo_prob(nfelo[f], nfelo[d], s) for f, d, s in zip(g.fav, g.dog, g.fav_site)]
     else:
@@ -112,6 +136,12 @@ def build_board(board: pd.DataFrame, records: dict, nfelo: dict | None, model) -
     g["p"] = [odds.blend(pv, pn, bool(inj)) for pv, pn, inj in zip(g.p_vegas, g.p_nfelo, g.injury)]
     g["rd"] = [win_pct(records.get(f, (0, 0, 0))) - win_pct(records.get(d, (0, 0, 0))) for f, d in zip(g.fav, g.dog)]
     g["sp"] = [round(odds.implied_spread(p), 1) for p in g.p_vegas]
-    g["own_proj"] = model.predict(g.p_vegas, g.rd)          # the field picks off the Vegas line
+    # The pool picks off the midweek line. The model is fit on share-on-favorite, so project
+    # from the midweek favorite's view, then express it relative to the current favorite.
+    fav_now = np.asarray(g.p_field) >= 0.5
+    pf_fav = np.where(fav_now, g.p_field, 1 - np.asarray(g.p_field))
+    rd_fav = np.where(fav_now, g.rd, -np.asarray(g.rd))
+    own_mid = model.predict(pf_fav, rd_fav)
+    g["own_proj"] = np.where(fav_now, own_mid, 1 - own_mid)
     g["own"] = g.own_actual.where(g.own_actual.notna(), g.own_proj).astype(float)
     return g

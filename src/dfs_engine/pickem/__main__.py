@@ -41,7 +41,8 @@ def _prepare(season: int, week: int):
     pool = store.pool()
     model = ownership.fit(store.load_ownership(season))
     board = store.load_board(season, week)
-    g = store.build_board(board, store.load_records(season, week), store.load_nfelo(season), model)
+    g = store.build_board(board, store.load_records(season, week), store.load_nfelo(season), model,
+                          store.field_lines(season, week))
     return pool, model, g.sort_values("kickoff").reset_index(drop=True)
 
 
@@ -60,6 +61,20 @@ def cmd_lines(a):
     print(show[["kickoff", "fav", "dog", "fav_ml", "dog_ml", "p", "ou", "result"]].to_string(index=False))
 
 
+def _strategy_line(a, pool) -> str:
+    """Top-14 check from the latest standings row: weekly-prize mode unless we're close."""
+    try:
+        st = pd.read_csv(store.season_dir(a.season) / "standings.csv").dropna(subset=["me_w", "t14_w"]).iloc[-1]
+    except (FileNotFoundError, IndexError):
+        return "Standings unknown: playing for the weekly prize."
+    gap = int(st.t14_w - st.me_w)
+    left = pool["weeks"][1] - a.week + 1
+    if gap <= 3:
+        return (f"**{gap} back of 14th with {left} weeks left: run `season --week {a.week}` and compare "
+                f"before using this weekly-prize sheet.**")
+    return f"{gap} games back of 14th with {left} weeks left: top 14 is out of reach, so this sheet maximizes P(win the week's ${pool['weekly_prize']})."
+
+
 def cmd_sheet(a):
     if a.pull:
         cmd_lines(a)
@@ -67,9 +82,26 @@ def cmd_sheet(a):
     pool, model, g = _prepare(a.season, a.week)
     locked_pick, result_known, own_known = _locks(g)
     n_opp = pool["entrants"] - 1
-    fs = weekly.simulate_field(g.p, g.own, n_opp, a.sims, a.chalk_sd, model.resid_sd,
-                               own_known, result_known, a.seed)
-    plan = weekly.optimize(fs, locked_pick, min_z=a.min_z)
+    sim = lambda n, seed: weekly.simulate_field(g.p, g.own, n_opp, n, a.chalk_sd, model.resid_sd,
+                                                own_known, result_known, seed)
+    # Search on a few independent sim runs, then judge every finalist (each run's pick plus
+    # each step of its fade curve) on one fresh, larger run. Fixes early stopping on the
+    # flat 2-4 fade plateau, where single-run gains are inside the noise.
+    finalists, plan = {}, None
+    for k in range(a.restarts):
+        fs_k = sim(a.sims, a.seed + 1000 * k)
+        pl = weekly.optimize(fs_k, locked_pick, min_z=a.min_z)
+        plan = plan or pl
+        finalists[pl.picks.tobytes()] = pl.picks
+        x_path = fs_k.p >= 0.5
+        fixed0 = ~np.isnan(locked_pick); x_path[fixed0] = locked_pick[fixed0].astype(bool)
+        for _, _, j in pl.path[1:]:
+            x_path = x_path.copy(); x_path[j] = ~x_path[j]
+            finalists[x_path.tobytes()] = x_path
+    fs = sim(a.sims * 2, a.seed + 7)
+    scored = sorted(((weekly.p_win(fs, x), x) for x in finalists.values()), key=lambda s: -s[0])
+    plan.picks, plan.p_win = scored[0][1], scored[0][0]
+    plan.chalk_p_win = weekly.p_win(fs, np.where(np.isnan(locked_pick), g.p.to_numpy() >= 0.5, locked_pick == 1))
     x = plan.picks
     base = g.p.to_numpy() >= 0.5
     fixed = ~np.isnan(locked_pick); base[fixed] = locked_pick[fixed].astype(bool)
@@ -87,7 +119,7 @@ def cmd_sheet(a):
     fades = [NAMES.get(t, t) for t in g.loc[g.fade & (g.status == ""), "pick"]]
     favs = [NAMES.get(t, t) for t in g.loc[~g.fade & (g.status == ""), "pick"]]
 
-    lines = [f"# Week {a.week} pick sheet", ""]
+    lines = [f"# Week {a.week} pick sheet", "", _strategy_line(a, pool), ""]
     lines += ["| Game | Pick | Win | Field | Note |", "|---|---|---|---|---|"]
     for r in g.itertuples():
         pick = f"**{r.pick}**" if r.fade else r.pick
@@ -192,8 +224,18 @@ def cmd_close(a):
     own = store.load_ownership(a.season)
     own = own[own.wk != a.week]
     moved = g["moved"] if "moved" in g else pd.Series([""] * len(g))
-    new = pd.DataFrame(dict(wk=a.week, fav=g.fav, dog=g.dog, p=g.p_vegas.round(3), own=g.own_actual.round(3),
-                            sp=g.sp, rd=g.rd.round(3), moved=moved.fillna("")))
+    # Training rows are from the MIDWEEK favorite's view (that's the line the pool picked off).
+    flip = (g.p_field < 0.5).to_numpy()
+    fav = np.where(flip, g.dog, g.fav); dog = np.where(flip, g.fav, g.dog)
+    pf = np.where(flip, 1 - g.p_field, g.p_field)
+    own_mid = np.where(flip, 1 - g.own_actual, g.own_actual)
+    p_close = np.where(flip, 1 - g.p_vegas, g.p_vegas)
+    res = g.result.to_numpy().copy()
+    res[flip] = pd.Series(res[flip]).map({"FAV": "DOG", "DOG": "FAV", "TIE": "TIE"}).to_numpy()
+    new = pd.DataFrame(dict(wk=a.week, fav=fav, dog=dog, p=np.round(pf, 3), own=np.round(own_mid, 3),
+                            sp=[round(store.odds.implied_spread(x), 1) for x in pf],
+                            rd=np.round(np.where(flip, -g.rd, g.rd), 3), moved=moved.fillna("").to_numpy(),
+                            p_close=np.round(p_close, 3), result=res))
     pd.concat([own, new], ignore_index=True).to_csv(d / "ownership.csv", index=False)
 
     rec = store.load_records(a.season, a.week + 1)
@@ -241,10 +283,11 @@ def main(argv=None):
             p.add_argument("--file")
         if name == "sheet":
             p.add_argument("--pull", action="store_true", help="refresh lines/results from ESPN first")
-            p.add_argument("--sims", type=int, default=30000)
+            p.add_argument("--sims", type=int, default=40000)
             p.add_argument("--chalk-sd", type=float, default=0.6)
             p.add_argument("--min-z", type=float, default=1.0,
                            help="a fade must beat chalk by this many paired standard errors")
+            p.add_argument("--restarts", type=int, default=3)
             p.add_argument("--close-call", type=float, default=0.0015)
             p.add_argument("-v", "--verbose", action="store_true")
         if name == "season":
