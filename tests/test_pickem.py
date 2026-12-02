@@ -75,3 +75,10 @@ def test_espn_board_pull(tmp_path):
     b, _ = fetch.update_board(2026, 13, data, root=root)
     r = b.iloc[0]
     assert r.result == "FAV" and r.notes == "keep me" and int(r.fav_ml) == -129
+
+
+def test_parse_rates():
+    from dfs_engine.pickem.__main__ import parse_rates
+    r = parse_rates("LAR 56, DET 56 (CHI 44), Rams: 61%, Niners 75, foo 12, BUF .72")
+    assert r["DET"] == 0.56 and r["CHI"] == 0.44 and r["LAR"] == 0.61 and r["SF"] == 0.75 and r["BUF"] == 0.72
+    assert "FOO" not in r

@@ -36,7 +36,7 @@ Cloud sessions need the **DFS-Engine** environment. Its network allowlist includ
 
 1. **Monday/Tuesday: close last week.**
    - Run `lines --week N` to fill the `result` column from ESPN finals.
-   - In `boards/weekN.csv`, add `own_actual`: the pool's share on the **Vegas favorite**. If Rhye gives the share on the dog, use 1 − that.
+   - Load Rhye's pick rates with `rates --week N "<his text>"`. It fills `own_actual` (share on the Vegas favorite) and lists any game he didn't give.
    - Add `moved`: 1 if the line or QB news changed after Tuesday. `line_history.csv` shows the moves.
    - Run `close --week N`. It appends the ownership rows, rolls records forward and prints our score.
    - Add a row to `standings.csv` with Rhye's W-L and rank, plus 14th and the leader.
@@ -58,7 +58,7 @@ Cloud sessions need the **DFS-Engine** environment. Its network allowlist includ
 - `slates/{slate}/games`
 - `contest-users`
 
-It is login-gated: Splash uses a Cognito bearer token that expires within hours. Contest id: `contest_01M05H0RKNSG5VHC9034X3A00D`. This is not wired up; it needs Rhye's go-ahead and a token (see "Known limits"). Until then, Rhye pastes pick rates and standings.
+It is login-gated: Splash uses a Cognito bearer token that expires within hours. Contest id: `contest_01M05H0RKNSG5VHC9034X3A00D`. **Decided Dec 2: not automated.** Rhye sends pick rates and standings each week. Load the rates with `rates --week N "<pasted text>"`. It takes team codes or nicknames, either side of each game, % or fraction (e.g. `LAR 56, DET 56 (CHI 44), Rams 61%`), and stores `own_actual` as the share on the Vegas favorite.
 
 ## Model
 

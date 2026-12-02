@@ -2,6 +2,7 @@
 
     python -m dfs_engine.pickem lines    --week 13          # pull lines/results/records from ESPN
     python -m dfs_engine.pickem sheet    --week 13 --pull   # pick sheet (rerun Thu + Sun)
+    python -m dfs_engine.pickem rates    --week 12 "LAR 56, DET 56 (CHI 44), ..."  # paste pool pick rates
     python -m dfs_engine.pickem backtest                    # ownership model walk-forward check
     python -m dfs_engine.pickem close    --week 13          # after the week: log pick rates + records
     python -m dfs_engine.pickem season   --week 13          # top-14 objective by fade count
@@ -133,6 +134,45 @@ def cmd_sheet(a):
         print(f"\nownership coef {np.round(model.coef, 3)}  resid_sd(logit) {model.resid_sd:.2f}  n={model.n}")
 
 
+def parse_rates(text: str) -> dict[str, float]:
+    """'LAR 56, DET 56 (CHI 44), Rams 61%, SF: 75' -> {team: share}. Codes or nicknames; % or fraction."""
+    import re
+    alias = {v.upper(): k for k, v in NAMES.items()} | {"NINERS": "SF", "WSH": "WAS", "OAK": "LV", "JAC": "JAX"}
+    out = {}
+    for name, num in re.findall(r"([A-Za-z0-9]{2,12})\s*[:=]?\s*(\d*\.?\d+)\s*%?", text):
+        key = name.upper()
+        team = key if key in NAMES else alias.get(key)
+        if team:
+            v = float(num)
+            out[team] = v / 100 if v > 1 else v
+    return out
+
+
+def cmd_rates(a):
+    """Paste the pool's pick rates; stores own_actual = share on the Vegas favorite."""
+    text = a.text if a.text else open(a.file).read()
+    rates = parse_rates(text)
+    path = store.board_path(a.season, a.week)
+    b = pd.read_csv(path, dtype=str).fillna("")
+    done, missing = [], []
+    for i, r in b.iterrows():
+        if r.fav in rates:
+            own = rates[r.fav]
+        elif r.dog in rates:
+            own = 1 - rates[r.dog]
+        else:
+            missing.append(f"{r.fav}-{r.dog}"); continue
+        b.loc[i, "own_actual"] = f"{own:.3f}"
+        done.append(f"{r.fav} {own*100:.0f}%")
+    b.to_csv(path, index=False)
+    print(f"Week {a.week}: stored field share on the favorite for {len(done)} games: " + ", ".join(done))
+    if missing:
+        print("No rate given for: " + ", ".join(missing))
+    extra = set(rates) - set(b.fav) - set(b.dog)
+    if extra:
+        print("Ignored (not on this week's board): " + ", ".join(sorted(extra)))
+
+
 def cmd_backtest(a):
     df = store.load_ownership(a.season)
     print(ownership.backtest_report(df))
@@ -190,12 +230,15 @@ def main(argv=None):
     pool = store.pool()
     ap = argparse.ArgumentParser(prog="python -m dfs_engine.pickem")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("lines", "sheet", "backtest", "close", "season"):
+    for name in ("lines", "rates", "sheet", "backtest", "close", "season"):
         p = sub.add_parser(name)
         p.add_argument("--season", type=int, default=pool["season"])
         p.add_argument("--seed", type=int, default=1313)
         if name != "backtest":
             p.add_argument("--week", type=int, required=True)
+        if name == "rates":
+            p.add_argument("text", nargs="?", help="pasted pick rates, e.g. 'LAR 56, DET 56 (CHI 44)'")
+            p.add_argument("--file")
         if name == "sheet":
             p.add_argument("--pull", action="store_true", help="refresh lines/results from ESPN first")
             p.add_argument("--sims", type=int, default=30000)
@@ -208,7 +251,7 @@ def main(argv=None):
             p.add_argument("--sims", type=int, default=1500)
             p.add_argument("--fades", type=int, nargs="+", default=[0, 2, 3, 4, 5, 6])
     a = ap.parse_args(argv)
-    {"lines": cmd_lines, "sheet": cmd_sheet, "backtest": cmd_backtest, "close": cmd_close, "season": cmd_season}[a.cmd](a)
+    {"lines": cmd_lines, "rates": cmd_rates, "sheet": cmd_sheet, "backtest": cmd_backtest, "close": cmd_close, "season": cmd_season}[a.cmd](a)
 
 
 if __name__ == "__main__":
