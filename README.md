@@ -45,6 +45,8 @@ Books drive, every sport. Savant is the fallback, not a vote. A missing price is
 
 ## Repository Map
 
+- `pickem/` — NFL moneyline pick'em pool (separate from DFS). Start at `pickem/README.md`; code in `src/dfs_engine/pickem/`
+
 - `core/PROJECTION_MODEL.md` — production model v6
 - `core/MARKET_INPUTS_RUN.md` — executable card
 - `core/VEGAS_CONSENSUS.md` — book conversion

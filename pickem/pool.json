@@ -1,0 +1,15 @@
+{
+  "name": "Splash Sports NFL moneyline pick'em (organizer BSchamper)",
+  "season": 2026,
+  "entrants": 92,
+  "entry_fee": 75,
+  "weeks": [1, 18],
+  "weekly_prize": 135,
+  "weekly_tiebreaker": "total points of the week's final game; we enter floor(O/U)",
+  "playoff_spots": 14,
+  "playoff_slot_value": 170,
+  "playoff_payouts_note": "top 14 draft one NFL playoff team each; $135-$1,110 by how far the team goes; ranked 1-14 list emailed in",
+  "season_tiebreaker": "cumulative O/U miss",
+  "strategy": "weekly",
+  "strategy_note": "weekly = maximize P(win this week's $135). season = maximize $170*P(top 14) + weekly EV. Switch back to season if within ~3 games of 14th."
+}

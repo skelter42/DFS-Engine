@@ -12,6 +12,7 @@ dependencies = ["pulp>=2.8"]
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
 projections = ["requests>=2.31"]
+pickem = ["numpy>=1.26", "pandas>=2.0"]
 
 [project.scripts]
 dfs-engine = "dfs_engine.cli:main"

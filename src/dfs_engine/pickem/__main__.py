@@ -1,0 +1,201 @@
+"""NFL moneyline pick'em.
+
+    python -m dfs_engine.pickem sheet    --week 13          # pick sheet (rerun Thu + Sun)
+    python -m dfs_engine.pickem backtest                    # ownership model walk-forward check
+    python -m dfs_engine.pickem close    --week 13          # after the week: log pick rates + records
+    python -m dfs_engine.pickem season   --week 13          # top-14 objective by fade count
+
+Add --season YYYY for another season (default from pickem/pool.json).
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+
+import numpy as np
+import pandas as pd
+
+from dfs_engine.pickem import ownership, season as season_mod, store, weekly
+
+NAMES = {"ARI": "Cardinals", "ATL": "Falcons", "BAL": "Ravens", "BUF": "Bills", "CAR": "Panthers",
+         "CHI": "Bears", "CIN": "Bengals", "CLE": "Browns", "DAL": "Cowboys", "DEN": "Broncos",
+         "DET": "Lions", "GB": "Packers", "HOU": "Texans", "IND": "Colts", "JAX": "Jaguars",
+         "KC": "Chiefs", "LAC": "Chargers", "LAR": "Rams", "LV": "Raiders", "MIA": "Dolphins",
+         "MIN": "Vikings", "NE": "Patriots", "NO": "Saints", "NYG": "Giants", "NYJ": "Jets",
+         "PHI": "Eagles", "PIT": "Steelers", "SEA": "Seahawks", "SF": "49ers", "TB": "Buccaneers",
+         "TEN": "Titans", "WAS": "Commanders"}
+
+
+def _matchup(r) -> str:
+    if r.fav_site == "H":
+        return f"{r.dog} @ {r.fav}"
+    if r.fav_site == "A":
+        return f"{r.fav} @ {r.dog}"
+    return f"{r.fav} v {r.dog}"
+
+
+def _prepare(season: int, week: int):
+    pool = store.pool()
+    model = ownership.fit(store.load_ownership(season))
+    board = store.load_board(season, week)
+    g = store.build_board(board, store.load_records(season, week), store.load_nfelo(season), model)
+    return pool, model, g.sort_values("kickoff").reset_index(drop=True)
+
+
+def _locks(g: pd.DataFrame):
+    pick = g.my_pick.map({"FAV": 1.0, "DOG": 0.0}).astype(float).to_numpy()
+    res = g.result.map({"FAV": 1.0, "DOG": 0.0}).astype(float).to_numpy()
+    return pick, res, g.own_actual.notna().to_numpy()
+
+
+def cmd_sheet(a):
+    pool, model, g = _prepare(a.season, a.week)
+    locked_pick, result_known, own_known = _locks(g)
+    n_opp = pool["entrants"] - 1
+    fs = weekly.simulate_field(g.p, g.own, n_opp, a.sims, a.chalk_sd, model.resid_sd,
+                               own_known, result_known, a.seed)
+    plan = weekly.optimize(fs, locked_pick, min_z=a.min_z)
+    x = plan.picks
+    base = g.p.to_numpy() >= 0.5
+    fixed = ~np.isnan(locked_pick); base[fixed] = locked_pick[fixed].astype(bool)
+    marg = weekly.marginal_table(fs, x)
+
+    g["pick"] = np.where(x, g.fav, g.dog)
+    g["fade"] = x != (g.p.to_numpy() >= 0.5)
+    g["win"] = np.where(x, g.p, 1 - g.p)
+    g["field_on_pick"] = np.where(x, g.own, 1 - g.own)
+    g["flip_cost"] = marg                     # change in P(win) if this game alone were flipped
+    g["status"] = np.where(g.result != "", "final", np.where(fixed, "locked", ""))
+
+    last = g.iloc[-1]
+    tb = int(math.floor(last.ou)) if pd.notna(last.ou) else None
+    fades = [NAMES.get(t, t) for t in g.loc[g.fade & (g.status == ""), "pick"]]
+    favs = [NAMES.get(t, t) for t in g.loc[~g.fade & (g.status == ""), "pick"]]
+
+    lines = [f"# Week {a.week} pick sheet", ""]
+    lines += ["| Game | Pick | Win | Field | Note |", "|---|---|---|---|---|"]
+    for r in g.itertuples():
+        pick = f"**{r.pick}**" if r.fade else r.pick
+        note = "FADE" if r.fade else ""
+        if r.status:
+            note = (note + " " + r.status).strip()
+        if r.p_vegas < 0.53 and not np.isnan(r.p_nfelo):
+            note = (note + f" nfelo {r.fav} {r.p_nfelo*100:.0f}%").strip()
+        lines.append(f"| {_matchup(r)} | {pick} | {r.win*100:.0f}% | {r.field_on_pick*100:.0f}% | {note} |")
+    ev = plan.p_win * pool["weekly_prize"]
+    lines += ["", f"P(win week): **{plan.p_win*100:.1f}%** (all chalk {plan.chalk_p_win*100:.1f}%) "
+                  f"= ${ev:.0f} EV vs ${plan.chalk_p_win*pool['weekly_prize']:.0f}", ""]
+    lines += ["Fade count curve (best next fade added each step):", "",
+              "| Fades | P(win) | Added |", "|---|---|---|"]
+    for k, pw, j in plan.path[:9]:
+        added = "" if j is None else g.dog[j] if base[j] else g.fav[j]
+        lines.append(f"| {k} | {pw*100:.1f}% | {added} |")
+    rob = weekly.robustness(g, x, n_opp, max(a.sims // 2, 5000), model.resid_sd, a.seed,
+                            own_known, result_known)
+    rob_base = weekly.robustness(g, base, n_opp, max(a.sims // 2, 5000), model.resid_sd, a.seed,
+                                 own_known, result_known)
+    close = g[(g.status == "") & (g.flip_cost > -a.close_call)]
+    if len(close):
+        lines += ["", "Close calls (flipping one alone moves P(win) less than "
+                      f"{a.close_call*100:.2f} pts; your call): "
+                  + ", ".join(f"{r.dog if r.pick == r.fav else r.fav} instead of {r.pick}" for r in close.itertuples())]
+    lines += ["", "Robustness (same sheet, different field assumptions):", "",
+              "| Field | Sheet | Chalk |", "|---|---|---|"]
+    for r, rb in zip(rob.itertuples(), rob_base.itertuples()):
+        lines.append(f"| {r.scenario} | {r.sheet*100:.1f}% | {rb.sheet*100:.1f}% |")
+    lines += ["", f"Fades: {', '.join(fades) if fades else 'none'}. Everything else is the favorite"
+                  f"{' (' + ', '.join(favs) + ')' if favs else ''}. Tiebreaker: {tb if tb is not None else 'need MNF O/U'}."]
+    text = "\n".join(lines)
+    print(text)
+
+    out = store.season_dir(a.season) / "sheets"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"week{a.week}.md").write_text(text + "\n")
+    cols = ["kickoff", "fav", "dog", "fav_ml", "dog_ml", "p_vegas", "p_nfelo", "p", "rd", "own_proj", "own",
+            "pick", "fade", "win", "field_on_pick", "flip_cost", "status"]
+    g[cols].assign(kickoff=g.kickoff.dt.strftime("%Y-%m-%d %H:%M")).round(4).to_csv(out / f"week{a.week}.csv", index=False)
+    if a.verbose:
+        print("\n" + g[["fav", "dog", "p_vegas", "p_nfelo", "p", "rd", "own_proj", "own", "flip_cost"]].round(3).to_string())
+        print(f"\nownership coef {np.round(model.coef, 3)}  resid_sd(logit) {model.resid_sd:.2f}  n={model.n}")
+
+
+def cmd_backtest(a):
+    df = store.load_ownership(a.season)
+    print(ownership.backtest_report(df))
+    m = ownership.fit(df)
+    print(f"current fit (through W{m.through_week}, n={m.n}): coef {np.round(m.coef, 3)}")
+
+
+def cmd_close(a):
+    """Log the finished week: ownership rows (pre-lock Vegas p + actual share on the favorite),
+    records entering next week, and our score."""
+    _, model, g = _prepare(a.season, a.week)
+    missing = g[(g.result == "") | g.own_actual.isna()]
+    if len(missing):
+        raise SystemExit("Fill result (FAV/DOG/TIE) and own_actual for: "
+                         + ", ".join(f"{r.fav}-{r.dog}" for r in missing.itertuples()))
+    d = store.season_dir(a.season)
+    own = store.load_ownership(a.season)
+    own = own[own.wk != a.week]
+    moved = g["moved"] if "moved" in g else pd.Series([""] * len(g))
+    new = pd.DataFrame(dict(wk=a.week, fav=g.fav, dog=g.dog, p=g.p_vegas.round(3), own=g.own_actual.round(3),
+                            sp=g.sp, rd=g.rd.round(3), moved=moved.fillna("")))
+    pd.concat([own, new], ignore_index=True).to_csv(d / "ownership.csv", index=False)
+
+    rec = store.load_records(a.season, a.week + 1)
+    r = pd.read_csv(d / "records.csv")
+    r = r[r.week != a.week + 1]
+    add = pd.DataFrame([dict(week=a.week + 1, team=t, w=w, l=l, t=tt) for t, (w, l, tt) in sorted(rec.items())])
+    pd.concat([r, add], ignore_index=True).to_csv(d / "records.csv", index=False)
+
+    sheet = d / "sheets" / f"week{a.week}.csv"
+    picks = g.my_pick.where(g.my_pick != "")
+    if picks.isna().any() and sheet.exists():
+        s = pd.read_csv(sheet)
+        picks = picks.fillna(pd.Series(np.where(s.pick == s.fav, "FAV", "DOG")))
+    if picks.notna().all():
+        right = int((picks == g.result).sum())
+        print(f"Week {a.week}: our sheet went {right}-{len(g) - right}")
+    print(f"Logged {len(new)} ownership rows and records entering Week {a.week + 1}. "
+          f"Add the standings row to standings.csv.")
+
+
+def cmd_season(a):
+    pool, model, g = _prepare(a.season, a.week)
+    st = pd.read_csv(store.season_dir(a.season) / "standings.csv").dropna(subset=["lead_w"]).iloc[-1].to_dict()
+    st = {k: int(v) for k, v in st.items() if k != "week"}
+    weeks_left = pool["weeks"][1] - a.week + 1
+    print(f"Gap to 14th: {st['t14_w'] - st['me_w']} with {weeks_left} weeks left")
+    for name, corr in [("equal field", 0.0), ("leaders chalkier", 0.4)]:
+        rows = [season_mod.simulate(g, model, st, weeks_left, k, pool, a.sims, leader_corr=corr, seed=a.seed)
+                for k in a.fades]
+        print(f"\n{name}\n" + pd.DataFrame(rows).to_string(index=False))
+
+
+def main(argv=None):
+    pool = store.pool()
+    ap = argparse.ArgumentParser(prog="python -m dfs_engine.pickem")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("sheet", "backtest", "close", "season"):
+        p = sub.add_parser(name)
+        p.add_argument("--season", type=int, default=pool["season"])
+        p.add_argument("--seed", type=int, default=1313)
+        if name != "backtest":
+            p.add_argument("--week", type=int, required=True)
+        if name == "sheet":
+            p.add_argument("--sims", type=int, default=30000)
+            p.add_argument("--chalk-sd", type=float, default=0.6)
+            p.add_argument("--min-z", type=float, default=1.0,
+                           help="a fade must beat chalk by this many paired standard errors")
+            p.add_argument("--close-call", type=float, default=0.0015)
+            p.add_argument("-v", "--verbose", action="store_true")
+        if name == "season":
+            p.add_argument("--sims", type=int, default=1500)
+            p.add_argument("--fades", type=int, nargs="+", default=[0, 2, 3, 4, 5, 6])
+    a = ap.parse_args(argv)
+    {"sheet": cmd_sheet, "backtest": cmd_backtest, "close": cmd_close, "season": cmd_season}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()
