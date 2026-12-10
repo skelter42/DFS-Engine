@@ -17,7 +17,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-CAP = 0.95        # some entrants go blank/stale; no favorite tops ~92-96% since Wk10
+CAP = 0.97        # share among entrants who picked the game. Wk13: DEN 100%, TB 99%. Backtest W6-13:
+                  # .95 under-projects big favorites (bias -1.4 pts); .97 is unbiased and best on close games
 PCAP = 0.83       # the quadratic bends ownership down above ~.83
 HALF_LIFE = 3.0   # weeks
 MIN_SD = 0.35     # floor on logit-scale ownership noise used in the sim

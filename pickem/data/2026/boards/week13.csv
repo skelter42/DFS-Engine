@@ -1,15 +1,15 @@
 kickoff,fav,dog,fav_ml,dog_ml,fav_site,injury,ou,result,my_pick,own_actual,moved,notes
-2026-12-03 20:15,KC,LAR,-129,109,A,0,42.5,,FAV,,,bet365 Dec 1; nfelo LAR 60%
-2026-12-06 13:00,DET,ATL,-257,210,A,0,54.5,,FAV,,,
-2026-12-06 13:00,CHI,JAX,-184,154,H,0,45.5,,DOG,,,Caleb Williams (abdomen) - may flip if out
-2026-12-06 13:00,CIN,CLE,-330,266,A,0,42.5,,FAV,,,Watson out for season
-2026-12-06 13:00,WAS,TEN,-226,187,A,0,44.5,,DOG,,,
-2026-12-06 13:00,GB,NO,-318,258,A,0,43.5,,FAV,,,
-2026-12-06 13:00,SF,NYG,-287,235,A,0,45.5,,FAV,,,Purdy ankle - may return
-2026-12-06 13:00,TB,LAC,-365,292,H,0,40.5,,FAV,,,Herbert in concussion protocol
-2026-12-06 16:05,DEN,MIA,-1580,890,H,0,36.5,,FAV,,,
-2026-12-06 16:05,PHI,ARI,-203,169,A,0,38.5,,DOG,,,
-2026-12-06 16:25,MIN,CAR,-284,232,H,0,43.5,,FAV,,,
-2026-12-06 16:25,BUF,NE,-520,396,A,0,42.5,,FAV,,,Maye out (fibula)
-2026-12-06 20:20,HOU,PIT,-136,116,A,0,38.5,,FAV,,,SNF
-2026-12-07 20:15,SEA,DAL,-300,245,H,0,51.5,,FAV,,,MNF - tiebreaker game
+2026-12-03 20:15,KC,LAR,-129,109,A,0,42.5,FAV,,0.556,,bet365 Dec 1; nfelo LAR 60%
+2026-12-06 13:00,DET,ATL,-257,210,A,0,54.5,FAV,,0.957,,
+2026-12-06 13:00,CHI,JAX,-184,154,H,0,45.5,FAV,,0.755,,Caleb Williams (abdomen) - may flip if out
+2026-12-06 13:00,CIN,CLE,-330,266,A,0,42.5,DOG,,0.947,,Watson out for season
+2026-12-06 13:00,WAS,TEN,-226,187,A,0,44.5,DOG,,0.894,,
+2026-12-06 13:00,GB,NO,-318,258,A,0,43.5,FAV,,0.979,,
+2026-12-06 13:00,SF,NYG,-287,235,A,0,45.5,FAV,,0.904,,Purdy ankle - may return
+2026-12-06 13:00,TB,LAC,-365,292,H,0,40.5,FAV,,0.989,,Herbert in concussion protocol
+2026-12-06 16:05,DEN,MIA,-1580,890,H,0,36.5,FAV,,1.000,,
+2026-12-06 16:05,PHI,ARI,-203,169,A,0,38.5,DOG,,0.853,,
+2026-12-06 16:25,MIN,CAR,-284,232,H,0,43.5,FAV,,0.979,,
+2026-12-06 16:25,BUF,NE,-520,396,A,0,42.5,DOG,,0.968,,Maye out (fibula)
+2026-12-06 20:20,HOU,PIT,-136,116,A,0,38.5,DOG,,0.537,,SNF
+2026-12-07 20:15,SEA,DAL,-300,245,H,0,51.5,FAV,,0.905,,MNF - tiebreaker game

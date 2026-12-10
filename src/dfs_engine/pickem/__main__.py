@@ -248,7 +248,16 @@ def cmd_close(a):
     picks = g.my_pick.where(g.my_pick != "")
     if picks.isna().any() and sheet.exists():
         s = pd.read_csv(sheet)
-        picks = picks.fillna(pd.Series(np.where(s.pick == s.fav, "FAV", "DOG")))
+        by_game = {frozenset((r.fav, r.dog)): ("FAV" if r.pick == r.fav else "DOG") for r in s.itertuples()}
+        # sheets store picks relative to that sheet's favorite; re-express vs the board's favorite
+        sheet_fav = {frozenset((r.fav, r.dog)): r.fav for r in s.itertuples()}
+        alt = []
+        for r in g.itertuples():
+            k = frozenset((r.fav, r.dog)); v = by_game.get(k)
+            if v is not None and sheet_fav[k] != r.fav:
+                v = "DOG" if v == "FAV" else "FAV"
+            alt.append(v)
+        picks = picks.fillna(pd.Series(alt, index=g.index))
     if picks.notna().all():
         right = int((picks == g.result).sum())
         print(f"Week {a.week}: our sheet went {right}-{len(g) - right}")

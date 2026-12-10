@@ -1,7 +1,7 @@
 {
   "name": "Splash Sports NFL moneyline pick'em (organizer BSchamper)",
   "season": 2026,
-  "entrants": 92,
+  "entrants": 95,
   "entry_fee": 75,
   "weeks": [
     1,
@@ -15,5 +15,6 @@
   "season_tiebreaker": "cumulative O/U miss",
   "strategy": "weekly",
   "strategy_note": "weekly = maximize P(win this week's $135). season = maximize $170*P(top 14) + weekly EV. Switch back to season if within ~3 games of 14th.",
-  "other_prizes": "none (confirmed by Rhye Dec 2)"
+  "other_prizes": "none (confirmed by Rhye Dec 2)",
+  "entrants_note": "Splash shows ~106 entries (some people run 2), but only ~94-95 pick each Sunday game (TNF Wk13: 90). The sim uses active pickers; blanks can't win a week."
 }
