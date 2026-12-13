@@ -4,48 +4,48 @@
 
 | Game | Pick | Win | Field | Note |
 |---|---|---|---|---|
-| MIN @ NE | MIN | 67% | 92% |  |
-| KC @ CIN | KC | 57% | 69% |  |
+| MIN @ NE | MIN | 67% | 92% | final |
+| KC @ CIN | KC | 56% | 69% |  |
 | ATL @ CLE | **ATL** | 39% | 14% | FADE |
-| TEN @ DET | DET | 81% | 95% |  |
-| CHI @ MIA | CHI | 89% | 96% |  |
-| DEN @ NYJ | **NYJ** | 41% | 18% | FADE |
+| TEN @ DET | DET | 80% | 95% |  |
+| CHI @ MIA | CHI | 92% | 96% |  |
+| DEN @ NYJ | **NYJ** | 39% | 18% | FADE |
 | IND @ PHI | PHI | 59% | 66% |  |
 | HOU @ WAS | HOU | 59% | 73% |  |
-| NO @ CAR | **NO** | 32% | 8% | FADE |
-| TB @ BAL | BAL | 56% | 62% |  |
-| LAC @ LV | **LAC** | 42% | 21% | FADE |
-| LAR @ SF | SF | 69% | 93% |  |
-| NYG @ SEA | SEA | 75% | 94% |  |
+| NO @ CAR | CAR | 69% | 92% |  |
+| TB @ BAL | BAL | 55% | 62% |  |
+| LAC @ LV | LV | 60% | 79% |  |
+| LAR @ SF | **LAR** | 33% | 7% | FADE |
+| NYG @ SEA | SEA | 78% | 94% |  |
 | BUF @ GB | **GB** | 43% | 28% | FADE |
 | PIT @ JAX | JAX | 72% | 93% |  |
 
-P(win week): **2.8%** (all chalk 0.3%) = $4 EV vs $0
+P(win week): **2.9%** (all chalk 0.3%) = $4 EV vs $0
 
 Fade count curve (best next fade added each step):
 
 | Fades | P(win) | Added |
 |---|---|---|
-| 0 | 0.2% |  |
-| 1 | 1.3% | NO |
-| 2 | 2.2% | NYJ |
-| 3 | 2.6% | ATL |
-| 4 | 2.7% | LAC |
-| 5 | 2.8% | GB |
-| 6 | 2.7% | WAS |
-| 7 | 2.7% | CIN |
-| 8 | 2.5% | NE |
+| 0 | 0.3% |  |
+| 1 | 1.6% | LAR |
+| 2 | 2.5% | ATL |
+| 3 | 2.7% | LAC |
+| 4 | 2.9% | GB |
+| 5 | 2.8% | CIN |
+| 6 | 2.8% | NYJ |
+| 7 | 2.7% | TB |
+| 8 | 2.6% | WAS |
 
-Close calls (flipping one alone moves P(win) less than 0.15 pts; your call): NE instead of MIN, CIN instead of KC, WAS instead of HOU, CAR instead of NO, LV instead of LAC, BUF instead of GB
+Close calls (flipping one alone moves P(win) less than 0.15 pts; your call): CIN instead of KC, NO instead of CAR, TB instead of BAL, LAC instead of LV, BUF instead of GB
 
 Robustness (same sheet, different field assumptions):
 
 | Field | Sheet | Chalk |
 |---|---|---|
-| tight field | 2.8% | 0.3% |
-| base | 2.8% | 0.2% |
-| loose field | 2.7% | 0.2% |
+| tight field | 2.8% | 0.4% |
+| base | 2.8% | 0.3% |
+| loose field | 2.9% | 0.2% |
 | ownership exact | 2.5% | 0.1% |
-| ownership 1.5x noisier | 3.1% | 0.6% |
+| ownership 1.5x noisier | 3.3% | 0.7% |
 
-Fades: Falcons, Jets, Saints, Chargers, Packers. Everything else is the favorite (Vikings, Chiefs, Lions, Bears, Eagles, Texans, Ravens, 49ers, Seahawks, Jaguars). Tiebreaker: 38.
+Fades: Falcons, Jets, Rams, Packers. Everything else is the favorite (Chiefs, Lions, Bears, Eagles, Texans, Panthers, Ravens, Raiders, Seahawks, Jaguars). Tiebreaker: 37.
