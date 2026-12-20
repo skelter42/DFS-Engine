@@ -4,49 +4,49 @@
 
 | Game | Pick | Win | Field | Note |
 |---|---|---|---|---|
-| SF @ LAC | SF | 83% | 96% |  |
-| SEA @ PHI | SEA | 83% | 95% |  |
-| CHI @ BUF | **CHI** | 41% | 23% | FADE |
-| MIA @ GB | GB | 86% | 95% |  |
-| IND @ TEN | IND | 51% | 41% | nfelo IND 52% |
-| CLE @ NYG | NYG | 57% | 69% |  |
-| BAL @ PIT | **BAL** | 45% | 32% | FADE |
+| SF @ LAC | SF | 83% | 96% | final |
+| SEA @ PHI | SEA | 83% | 95% | final |
+| CHI @ BUF | **CHI** | 41% | 23% | FADE final |
+| MIA @ GB | GB | 88% | 95% |  |
+| IND @ TEN | TEN | 53% | 59% |  |
+| CLE @ NYG | **CLE** | 43% | 31% | FADE |
+| BAL @ PIT | PIT | 57% | 68% |  |
 | NO @ TB | TB | 74% | 94% |  |
-| ATL @ WAS | WAS | 69% | 93% |  |
-| CIN @ CAR | **CAR** | 36% | 12% | FADE |
-| JAX @ HOU | HOU | 58% | 64% |  |
-| NYJ @ ARI | NYJ | 67% | 90% |  |
-| DEN @ LV | DEN | 73% | 94% |  |
-| DAL @ LAR | **DAL** | 37% | 14% | FADE |
-| DET @ MIN | MIN | 66% | 88% |  |
-| NE @ KC | KC | 83% | 94% |  |
+| ATL @ WAS | WAS | 71% | 93% |  |
+| CIN @ CAR | **CAR** | 39% | 12% | FADE |
+| JAX @ HOU | HOU | 64% | 64% |  |
+| NYJ @ ARI | **ARI** | 34% | 10% | FADE |
+| DEN @ LV | DEN | 72% | 94% |  |
+| DAL @ LAR | **DAL** | 34% | 14% | FADE |
+| DET @ MIN | **DET** | 38% | 12% | FADE |
+| NE @ KC | KC | 82% | 94% |  |
 
-P(win week): **2.9%** (all chalk 0.5%) = $4 EV vs $1
+P(win week): **1.2%** (all chalk 0.0%) = $2 EV vs $0
 
 Fade count curve (best next fade added each step):
 
 | Fades | P(win) | Added |
 |---|---|---|
-| 0 | 0.4% |  |
-| 1 | 1.9% | CAR |
-| 2 | 2.6% | DAL |
-| 3 | 2.8% | DET |
-| 4 | 2.8% | CHI |
-| 5 | 2.8% | CLE |
-| 6 | 2.7% | BAL |
-| 7 | 2.5% | ARI |
-| 8 | 2.4% | ATL |
+| 0 | 0.0% |  |
+| 1 | 0.1% | LV |
+| 2 | 0.6% | DET |
+| 3 | 1.0% | CAR |
+| 4 | 1.1% | ARI |
+| 5 | 1.2% | CLE |
+| 6 | 1.2% | BAL |
+| 7 | 1.2% | DAL |
+| 8 | 1.1% | IND |
 
-Close calls (flipping one alone moves P(win) less than 0.15 pts; your call): CLE instead of NYG, ATL instead of WAS, ARI instead of NYJ, DET instead of MIN
+Close calls (flipping one alone moves P(win) less than 0.15 pts; your call): IND instead of TEN, NYG instead of CLE, BAL instead of PIT, NO instead of TB, ATL instead of WAS, LV instead of DEN, LAR instead of DAL
 
 Robustness (same sheet, different field assumptions):
 
 | Field | Sheet | Chalk |
 |---|---|---|
-| tight field | 3.0% | 0.6% |
-| base | 3.0% | 0.5% |
-| loose field | 3.1% | 0.3% |
-| ownership exact | 2.6% | 0.2% |
-| ownership 1.5x noisier | 3.5% | 0.9% |
+| tight field | 1.2% | 0.0% |
+| base | 1.2% | 0.0% |
+| loose field | 1.3% | 0.0% |
+| ownership exact | 1.1% | 0.0% |
+| ownership 1.5x noisier | 1.4% | 0.0% |
 
-Fades: Bears, Ravens, Panthers, Cowboys. Everything else is the favorite (49ers, Seahawks, Packers, Colts, Giants, Buccaneers, Commanders, Texans, Jets, Broncos, Vikings, Chiefs). Tiebreaker: 37.
+Fades: Browns, Panthers, Cardinals, Cowboys, Lions. Everything else is the favorite (Packers, Titans, Steelers, Buccaneers, Commanders, Texans, Broncos, Chiefs). Tiebreaker: 36.
